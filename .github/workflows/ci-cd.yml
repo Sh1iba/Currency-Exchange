@@ -29,3 +29,37 @@ jobs:
           path: build/libs/ROOT.war
           retention-days: 14
           if-no-files-found: error
+
+  docker:
+    needs: build
+    runs-on: ubuntu-latest
+
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci/docker-ghcr')
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/sh1iba/currency-exchange:latest
+            ghcr.io/sh1iba/currency-exchange:sha-${{ github.sha }}
